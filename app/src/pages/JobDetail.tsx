@@ -337,17 +337,33 @@ const JobDetail: React.FC = () => {
 
       const amounts = milestones.map(m => BigInt(Math.round(parseFloat(m.amount) * 1_000_000_000)));
       const descriptions = milestones.map(m => m.description);
+      const clientPk = new PublicKey(job.client.walletAddress);
+      const freelancerPk = new PublicKey(job.assignedTo.walletAddress);
 
       const result = await sdkClient.createJob(
         walletSigner,
-        new PublicKey(job.client.walletAddress),
-        new PublicKey(job.assignedTo.walletAddress),
+        clientPk,
+        freelancerPk,
         BigInt(onChainJobId),
         amounts,
         descriptions
       );
 
+      // On-chain program requires separate create_milestone per milestone
+      for (let i = 0; i < amounts.length; i++) {
+        await sdkClient.createMilestone(
+          walletSigner,
+          clientPk,
+          clientPk,
+          BigInt(onChainJobId),
+          i,
+          amounts[i],
+          descriptions[i]
+        );
+      }
+
       await api.post('/api/contracts/create-onchain', {
+
         jobId: job._id,
         onChainJobId,
         milestones: milestones.map(m => ({
